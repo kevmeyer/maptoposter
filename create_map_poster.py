@@ -245,27 +245,10 @@ def create_poster(city, country, point, dist, output_file):
 
     G_proj = ox.project_graph(G)
     
-    # Get the bounding box of the projected graph from its nodes
-    nodes = G_proj.nodes(data=True)
-    min_x = min(node[1]['x'] for node in nodes)
-    min_y = min(node[1]['y'] for node in nodes)
-    max_x = max(node[1]['x'] for node in nodes)
-    max_y = max(node[1]['y'] for node in nodes)
-    
-    # Calculate aspect ratio
-    bbox_width = max_x - min_x
-    bbox_height = max_y - min_y
-    aspect_ratio = bbox_width / bbox_height
-    
-    # Adjust figsize to match aspect ratio
-    fig_height = 16  # Keep height constant
-    fig_width = fig_height * aspect_ratio
-    
     # 2. Setup Plot
     print("Rendering map...")
-    fig, ax = plt.subplots(figsize=(fig_width, fig_height), facecolor=THEME['bg'])
+    fig, ax = plt.subplots(figsize=(12, 16), facecolor=THEME['bg'])
     ax.set_facecolor(THEME['bg'])
-    ax.set_position([0, 0, 1, 1])
     
     # 3. Plot Layers
     # Layer 1: Polygons
@@ -288,7 +271,31 @@ def create_poster(city, country, point, dist, output_file):
         edge_linewidth=edge_widths,
         show=False, close=False
     )
+    
+    # Get the bounding box of the data
+    xlim = ax.get_xlim()
+    ylim = ax.get_ylim()
+    
+    # Calculate aspect ratio of the data
+    data_aspect_ratio = (xlim[1] - xlim[0]) / (ylim[1] - ylim[0])
+    
+    # Get figure aspect ratio
+    fig_aspect_ratio = 12 / 16
+    
+    # Adjust plot limits to crop the data
+    if data_aspect_ratio > fig_aspect_ratio:
+        # Data is wider than figure, crop horizontally
+        new_width = (ylim[1] - ylim[0]) * fig_aspect_ratio
+        center_x = (xlim[0] + xlim[1]) / 2
+        ax.set_xlim(center_x - new_width / 2, center_x + new_width / 2)
+    else:
+        # Data is taller than figure, crop vertically
+        new_height = (xlim[1] - xlim[0]) / fig_aspect_ratio
+        center_y = (ylim[0] + ylim[1]) / 2
+        ax.set_ylim(center_y - new_height / 2, center_y + new_height / 2)
+    
     ax.set_aspect('equal')
+    ax.axis('off')
     
     # Layer 3: Gradients (Top and Bottom)
     create_gradient_fade(ax, THEME['gradient_color'], location='bottom', zorder=10)
@@ -339,6 +346,7 @@ def create_poster(city, country, point, dist, output_file):
 
     # 5. Save
     print(f"Saving to {output_file}...")
+    fig.tight_layout(pad=0)
     plt.savefig(output_file, dpi=300, facecolor=THEME['bg'])
     plt.close()
     print(f"✓ Done! Poster saved as {output_file}")
