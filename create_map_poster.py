@@ -242,19 +242,39 @@ def create_poster(city, country, point, dist, output_file):
         pbar.update(1)
     
     print("✓ All data downloaded successfully!")
+
+    G_proj = ox.project_graph(G)
+    
+    # Get the bounding box of the projected graph from its nodes
+    nodes = G_proj.nodes(data=True)
+    min_x = min(node[1]['x'] for node in nodes)
+    min_y = min(node[1]['y'] for node in nodes)
+    max_x = max(node[1]['x'] for node in nodes)
+    max_y = max(node[1]['y'] for node in nodes)
+    
+    # Calculate aspect ratio
+    bbox_width = max_x - min_x
+    bbox_height = max_y - min_y
+    aspect_ratio = bbox_width / bbox_height
+    
+    # Adjust figsize to match aspect ratio
+    fig_height = 16  # Keep height constant
+    fig_width = fig_height * aspect_ratio
     
     # 2. Setup Plot
     print("Rendering map...")
-    fig, ax = plt.subplots(figsize=(12, 16), facecolor=THEME['bg'])
+    fig, ax = plt.subplots(figsize=(fig_width, fig_height), facecolor=THEME['bg'])
     ax.set_facecolor(THEME['bg'])
     ax.set_position([0, 0, 1, 1])
     
     # 3. Plot Layers
     # Layer 1: Polygons
     if water is not None and not water.empty:
-        water.plot(ax=ax, facecolor=THEME['water'], edgecolor='none', zorder=1)
+        water_proj = water.to_crs(G_proj.graph['crs'])
+        water_proj.plot(ax=ax, facecolor=THEME['water'], edgecolor='none', zorder=1)
     if parks is not None and not parks.empty:
-        parks.plot(ax=ax, facecolor=THEME['parks'], edgecolor='none', zorder=2)
+        parks_proj = parks.to_crs(G_proj.graph['crs'])
+        parks_proj.plot(ax=ax, facecolor=THEME['parks'], edgecolor='none', zorder=2)
     
     # Layer 2: Roads with hierarchy coloring
     print("Applying road hierarchy colors...")
@@ -262,12 +282,13 @@ def create_poster(city, country, point, dist, output_file):
     edge_widths = get_edge_widths_by_type(G)
     
     ox.plot_graph(
-        G, ax=ax, bgcolor=THEME['bg'],
+        G_proj, ax=ax, bgcolor=THEME['bg'],
         node_size=0,
         edge_color=edge_colors,
         edge_linewidth=edge_widths,
         show=False, close=False
     )
+    ax.set_aspect('equal')
     
     # Layer 3: Gradients (Top and Bottom)
     create_gradient_fade(ax, THEME['gradient_color'], location='bottom', zorder=10)
